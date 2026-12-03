@@ -970,6 +970,7 @@
     .edit-modal-box { padding: 20px; }
   }
 </style>
+<link rel="stylesheet" href="public/motion.css">
 </head>
 <body>
 
@@ -1097,9 +1098,9 @@
 
     <div class="content">
       <div class="stats-row">
-        <div class="stat-item" id="statBtnTowatch" onclick="setStatusFilter('towatch')"><div class="stat-icon towatch">📋</div><div class="stat-info"><div class="stat-num" id="statTowatch">0</div><div class="stat-label">待看</div></div></div>
-        <div class="stat-item" id="statBtnWatching" onclick="setStatusFilter('watching')"><div class="stat-icon watching">▶️</div><div class="stat-info"><div class="stat-num" id="statWatching">0</div><div class="stat-label">正在看</div></div></div>
-        <div class="stat-item" id="statBtnWatched" onclick="setStatusFilter('watched')"><div class="stat-icon watched">✅</div><div class="stat-info"><div class="stat-num" id="statWatched">0</div><div class="stat-label">已看完</div></div></div>
+        <div class="stat-item" id="statBtnTowatch" role="button" tabindex="0" onkeydown="if(event.key==='Enter' || event.key===' '){event.preventDefault();this.click()}" onclick="setStatusFilter('towatch')"><div class="stat-icon towatch">📋</div><div class="stat-info"><div class="stat-num" id="statTowatch">0</div><div class="stat-label">待看</div></div></div>
+        <div class="stat-item" id="statBtnWatching" role="button" tabindex="0" onkeydown="if(event.key==='Enter' || event.key===' '){event.preventDefault();this.click()}" onclick="setStatusFilter('watching')"><div class="stat-icon watching">▶️</div><div class="stat-info"><div class="stat-num" id="statWatching">0</div><div class="stat-label">正在看</div></div></div>
+        <div class="stat-item" id="statBtnWatched" role="button" tabindex="0" onkeydown="if(event.key==='Enter' || event.key===' '){event.preventDefault();this.click()}" onclick="setStatusFilter('watched')"><div class="stat-icon watched">✅</div><div class="stat-info"><div class="stat-num" id="statWatched">0</div><div class="stat-label">已看完</div></div></div>
       </div>
       <div class="sort-bar">
         <span class="sort-label">排序</span>
@@ -1569,6 +1570,7 @@
 <script src="js/backend-health-core.js"></script>
 <script src="js/deepseek-model-core.js"></script>
 <script src="js/modal-request-core.js"></script>
+<script src="js/ui-motion.js"></script>
 
 <script>
 // ===== Config =====
@@ -2035,12 +2037,12 @@ function renderSourceManagerList() {
 
 function openSourceManager() {
   renderSourceManagerList();
-  document.getElementById('sourceManagerOverlay').style.display = 'flex';
+  AnimeMotion.setModalOpen(document.getElementById('sourceManagerOverlay'), true);
 }
 
 function closeSourceManager() {
   if (_sourceSelectMode) toggleSourceSelectMode(); // Exit select mode
-  document.getElementById('sourceManagerOverlay').style.display = 'none';
+  AnimeMotion.setModalOpen(document.getElementById('sourceManagerOverlay'), false);
 }
 
 // ===== Source Multi-Select =====
@@ -2271,12 +2273,12 @@ function openAddSourceModal() {
   document.getElementById('btnSaveSource').textContent = '添加';
   document.getElementById('srcName')._editId = null;
   document.getElementById('srcTestResult').style.display = 'none';
-  document.getElementById('sourceModalOverlay').style.display = 'flex';
+  AnimeMotion.setModalOpen(document.getElementById('sourceModalOverlay'), true);
   setTimeout(() => document.getElementById('srcName').focus(), 100);
 }
 
 function closeAddSourceModal() {
-  document.getElementById('sourceModalOverlay').style.display = 'none';
+  AnimeMotion.setModalOpen(document.getElementById('sourceModalOverlay'), false);
 }
 
 async function testSourceUrl() {
@@ -2399,12 +2401,12 @@ function openBatchSourceModal() {
   btn.style.background = 'var(--color-primary)';
   btn.disabled = false;
   document.getElementById('btnBatchSaveSource').disabled = false;
-  document.getElementById('batchSourceModalOverlay').style.display = 'flex';
+  AnimeMotion.setModalOpen(document.getElementById('batchSourceModalOverlay'), true);
   setTimeout(function() { document.getElementById('batchSourceInput').focus(); }, 100);
 }
 
 function closeBatchSourceModal() {
-  document.getElementById('batchSourceModalOverlay').style.display = 'none';
+  AnimeMotion.setModalOpen(document.getElementById('batchSourceModalOverlay'), false);
 }
 
 function batchSaveSources() {
@@ -2622,7 +2624,7 @@ function doSemanticSearchFromBar() {
   if (!query) return;
   toggleSemanticSearch();
   document.getElementById('semanticQueryInput').value = query;
-  document.getElementById('semanticSearchOverlay').style.display = 'flex';
+  AnimeMotion.setModalOpen(document.getElementById('semanticSearchOverlay'), true);
   doSemanticSearch();
 }
 
@@ -2648,12 +2650,12 @@ document.addEventListener('click', function(e) {
 function openSemanticSearchModal() {
   document.getElementById('semanticQueryInput').value = '';
   document.getElementById('semanticSearchResults').innerHTML = '';
-  document.getElementById('semanticSearchOverlay').style.display = 'flex';
+  AnimeMotion.setModalOpen(document.getElementById('semanticSearchOverlay'), true);
   setTimeout(function() { document.getElementById('semanticQueryInput').focus(); }, 100);
 }
 
 function closeSemanticSearchModal() {
-  document.getElementById('semanticSearchOverlay').style.display = 'none';
+  AnimeMotion.setModalOpen(document.getElementById('semanticSearchOverlay'), false);
 }
 
 async function doSemanticSearch() {
@@ -2704,7 +2706,7 @@ async function doSemanticSearch() {
 // ===== Recommend =====
 async function requestRecommendations() {
   if (animeList.length === 0) { showToast('请先添加一些番剧，系统会根据你的口味推荐'); return; }
-  document.getElementById('recommendOverlay').style.display = 'flex';
+  AnimeMotion.setModalOpen(document.getElementById('recommendOverlay'), true);
   var resultDiv = document.getElementById('recommendResults');
   var profileDiv = document.getElementById('recommendProfile');
   resultDiv.innerHTML = '<div style="text-align:center;padding:24px;opacity:0.5">正在分析你的番剧口味...</div>';
@@ -2749,7 +2751,7 @@ async function requestRecommendations() {
 }
 
 function closeRecommendModal() {
-  document.getElementById('recommendOverlay').style.display = 'none';
+  AnimeMotion.setModalOpen(document.getElementById('recommendOverlay'), false);
 }
 
 function addAnimeFromRecommend(title) {
@@ -2976,6 +2978,7 @@ const CAT_ICONS = {
 
 function renderCards() {
   const grid = document.getElementById('cardGrid');
+  const previous = AnimeMotion.captureGrid(grid);
   const list = getFilteredList();
 
   // Update badges and stats — stat counts use category/folder context only
@@ -3003,12 +3006,12 @@ function renderCards() {
   document.getElementById('statWatched').textContent = counts.watched;
 
   if (list.length === 0) {
-    grid.innerHTML = `<div class="empty-state"><div class="empty-icon">🎬</div><p>${animeList.length === 0 ? '还没有添加任何番剧，点击「＋ 添加番剧」开始吧！' : '没有找到匹配的番剧'}</p></div>`;
+    AnimeMotion.replaceGrid(grid, `<div class="empty-state"><div class="empty-icon">🎬</div><p>${animeList.length === 0 ? '还没有添加任何番剧，点击「＋ 添加番剧」开始吧！' : '没有找到匹配的番剧'}</p></div>`, previous);
     return;
   }
 
   const st = { towatch: '待看', watching: '正在看', watched: '已看完' };
-  grid.innerHTML = list.map((a, idx) => {
+  AnimeMotion.replaceGrid(grid, list.map((a) => {
     const wc = a.watchedEpisodes ? a.watchedEpisodes.length : 0;
     const total = a.totalEpisodes || 12;
     const progress = total > 0 ? (wc / total) * 100 : 0;
@@ -3029,7 +3032,7 @@ function renderCards() {
 
     const isSelected = selectedIds.has(a.id);
     return `
-      <div class="anime-card${isSelected ? ' selected' : ''}" style="animation-delay:${idx*0.04}s" id="card-${a.id}" data-aid="${a.id}" onclick="handleCardClick(${a.id})">
+      <div class="anime-card${isSelected ? ' selected' : ''}" id="card-${a.id}" data-aid="${a.id}" role="button" tabindex="0" aria-label="${escapeHtml(a.title)}" onclick="handleCardClick(${a.id})" onkeydown="if(event.target===this &amp;&amp; (event.key==='Enter' || event.key===' ')){event.preventDefault();handleCardClick(${a.id})}">
         <div class="card-select-check">✓</div>
         <div class="card-select-overlay"></div>
         <div class="card-cover">${coverHTML}<div class="card-cover-overlay"></div>${catBadge}<span class="card-status-badge ${a.status}">${st[a.status]}</span>${(!a.synopsis || !a.synopsis.trim()) ? `<button class="card-ai-hint" onclick="event.stopPropagation();aiFillCard(${a.id})" title="AI补全信息">AI</button>` : ''}</div>
@@ -3042,7 +3045,7 @@ function renderCards() {
           </div>
         </div>
       </div>`;
-  }).join('');
+  }).join(''), previous);
   if (detailPopupId !== null) renderDetailPopup(detailPopupId);
 }
 
@@ -3131,10 +3134,13 @@ function toggleSelectionMode() {
 
 let compactMode = getScopedItem('anime_compact_mode', '') === '1';
 function applyCompactMode() {
+  const grid = document.getElementById('cardGrid');
+  const previous = AnimeMotion.captureGrid(grid);
   document.getElementById('cardGrid').classList.toggle('compact', compactMode);
   document.getElementById('btnCompactMode').classList.toggle('active', compactMode);
   document.getElementById('btnCompactMode').textContent = compactMode ? '📄' : '📋';
   document.getElementById('btnCompactMode').title = compactMode ? '切换展开模式' : '切换精简模式';
+  AnimeMotion.animateGrid(grid, previous);
 }
 function toggleCompactMode() {
   compactMode = !compactMode;
@@ -3619,11 +3625,11 @@ async function onTitleInput() {
   if (q.length < 2) { document.getElementById('searchResults').classList.remove('show'); return; }
   const searchRequest = modalRequestGuard.begin('titleSearch', q);
   searchTimer = setTimeout(async () => {
-    if (!modalRequestGuard.isCurrent(searchRequest) || document.getElementById('modalOverlay').style.display === 'none' || document.getElementById('mTitle').value.trim() !== q) return;
+    if (!modalRequestGuard.isCurrent(searchRequest) || !AnimeMotion.isModalOpen(document.getElementById('modalOverlay')) || document.getElementById('mTitle').value.trim() !== q) return;
     document.getElementById('searchResults').innerHTML = '<div class="search-result-item"><span class="spinner"></span> 搜索中...</div>';
     document.getElementById('searchResults').classList.add('show');
     const results = await backendSearch(q);
-    if (!modalRequestGuard.isCurrent(searchRequest) || document.getElementById('modalOverlay').style.display === 'none' || document.getElementById('mTitle').value.trim() !== q) return;
+    if (!modalRequestGuard.isCurrent(searchRequest) || !AnimeMotion.isModalOpen(document.getElementById('modalOverlay')) || document.getElementById('mTitle').value.trim() !== q) return;
     renderSearchResults(results);
   }, 500);
 }
@@ -3642,7 +3648,7 @@ async function aiFillInfo() {
   btn.disabled = true;
   try {
     const resp = await aiEnrich(q);
-    if (!modalRequestGuard.isCurrent(aiRequest) || document.getElementById('modalOverlay').style.display === 'none' || document.getElementById('mTitle').value.trim() !== q) return;
+    if (!modalRequestGuard.isCurrent(aiRequest) || !AnimeMotion.isModalOpen(document.getElementById('modalOverlay')) || document.getElementById('mTitle').value.trim() !== q) return;
     const data = (resp && resp.data) ? resp.data : resp;
     if (data && data.title) {
       autoFill(data, 'DeepSeek AI');
@@ -3851,8 +3857,8 @@ function openAddModal() {
   document.getElementById('coverPreview').innerHTML = '<span class="placeholder">预览</span>';
   document.getElementById('modalNote').style.display = '';
   document.getElementById('btnDeleteInModal').style.display = 'none';
-  document.getElementById('modalOverlay').style.display = 'flex';
-  setTimeout(() => document.getElementById('mTitle').focus(), 100);
+  AnimeMotion.setModalOpen(document.getElementById('modalOverlay'), true);
+  document.getElementById('mTitle').focus({ preventScroll: true });
 }
 
 function openEditModal(animeId) {
@@ -3885,8 +3891,8 @@ function openEditModal(animeId) {
   } else {
     document.getElementById('coverPicker').style.display = 'none';
   }
-  document.getElementById('modalOverlay').style.display = 'flex';
-  setTimeout(() => document.getElementById('mTitle').focus(), 100);
+  AnimeMotion.setModalOpen(document.getElementById('modalOverlay'), true);
+  document.getElementById('mTitle').focus({ preventScroll: true });
 }
 
 function previewCoverFile() {
@@ -3967,14 +3973,14 @@ function requestDeleteAnime() {
   if (!a) return;
   pendingDeleteId = editingId;
   document.getElementById('deleteConfirmTitle').textContent = '确定要删除「' + a.title + '」吗？';
-  document.getElementById('modalOverlay').style.display = 'none';
-  document.getElementById('deleteConfirmOverlay').style.display = 'flex';
+  AnimeMotion.setModalOpen(document.getElementById('modalOverlay'), false);
+  AnimeMotion.setModalOpen(document.getElementById('deleteConfirmOverlay'), true);
 }
 
 function closeDeleteConfirm() {
   pendingDeleteId = null;
-  document.getElementById('deleteConfirmOverlay').style.display = 'none';
-  if (editingId) document.getElementById('modalOverlay').style.display = 'flex';
+  AnimeMotion.setModalOpen(document.getElementById('deleteConfirmOverlay'), false);
+  if (editingId) AnimeMotion.setModalOpen(document.getElementById('modalOverlay'), true);
 }
 
 document.getElementById('btnConfirmDelete').addEventListener('click', async function() {
@@ -3982,8 +3988,8 @@ document.getElementById('btnConfirmDelete').addEventListener('click', async func
   const id = pendingDeleteId;
   const deletedItem = animeList.find(function(x) { return x.id === id; });
   pendingDeleteId = null;
-  document.getElementById('deleteConfirmOverlay').style.display = 'none';
-  document.getElementById('modalOverlay').style.display = 'none';
+  AnimeMotion.setModalOpen(document.getElementById('deleteConfirmOverlay'), false);
+  AnimeMotion.setModalOpen(document.getElementById('modalOverlay'), false);
   await deleteAnime(id);
   if (deletedItem) {
     showToast('已删除 ✓', { type: 'delete', items: [deletedItem] });
@@ -3995,7 +4001,7 @@ document.getElementById('btnConfirmDelete').addEventListener('click', async func
 function closeModal(e) {
   clearTimeout(searchTimer);
   modalRequestGuard.reset();
-  document.getElementById('modalOverlay').style.display = 'none';
+  AnimeMotion.setModalOpen(document.getElementById('modalOverlay'), false);
   editingId = null; pendingCoverDataUrl = null; sourceResults = []; chosenSourceIdx = -1;
 }
 
@@ -4026,12 +4032,12 @@ function openBatchAddModal() {
   if (catValue) document.getElementById('batchAddTargetCat').textContent = statusLabel + ' · ' + catLabel;
   document.getElementById('batchAddOverlay')._category = catValue;
   document.getElementById('batchAddOverlay')._status = statusValue;
-  document.getElementById('batchAddOverlay').style.display = 'flex';
+  AnimeMotion.setModalOpen(document.getElementById('batchAddOverlay'), true);
   setTimeout(function() { document.getElementById('batchAddNames').focus(); }, 100);
 }
 
 function closeBatchAddModal() {
-  document.getElementById('batchAddOverlay').style.display = 'none';
+  AnimeMotion.setModalOpen(document.getElementById('batchAddOverlay'), false);
 }
 
 async function batchAddAnime() {
@@ -4127,7 +4133,7 @@ function openFolder(id) {
 }
 
 function openFolderModal(editId) {
-  document.getElementById('folderModalOverlay').style.display = 'flex';
+  AnimeMotion.setModalOpen(document.getElementById('folderModalOverlay'), true);
   if (editId) {
     const f = folderList.find(x => x.id === editId);
     if (!f) return;
@@ -4145,7 +4151,7 @@ function openFolderModal(editId) {
 }
 
 function closeFolderModal() {
-  document.getElementById('folderModalOverlay').style.display = 'none';
+  AnimeMotion.setModalOpen(document.getElementById('folderModalOverlay'), false);
 }
 
 function saveFolder() {
@@ -4203,22 +4209,23 @@ function escapeHtml(str) { const d = document.createElement('div'); d.textConten
 // ===== Keyboard =====
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape') {
+    const modal = AnimeMotion.topModal();
+    if (modal) {
+      const close = {
+        settingsModalOverlay: closeSettingsModal, sourceModalOverlay: closeAddSourceModal,
+        batchSourceModalOverlay: closeBatchSourceModal, folderModalOverlay: closeFolderModal,
+        sourceManagerOverlay: closeSourceManager, semanticSearchOverlay: closeSemanticSearchModal,
+        recommendOverlay: closeRecommendModal, deleteConfirmOverlay: closeDeleteConfirm,
+        modalOverlay: closeModal, logModalOverlay: closeLogPanel,
+        batchAddOverlay: closeBatchAddModal, authModalOverlay: closeAuthModal,
+      };
+      close[modal.id]();
+      return;
+    }
     if (selectionMode) { toggleSelectionMode(); return; }
     if (_semanticBarOpen) { toggleSemanticSearch(); return; }
     if (_mainSearchOpen) { toggleMainSearch(); return; }
-    var visible = function(id) { var el = document.getElementById(id); return el && el.style.display !== 'none'; };
-    if (visible('settingsModalOverlay')) closeSettingsModal();
-    else if (visible('sourceModalOverlay')) closeAddSourceModal();
-    else if (visible('batchSourceModalOverlay')) closeBatchSourceModal();
-    else if (visible('folderModalOverlay')) closeFolderModal();
-    else if (visible('sourceManagerOverlay')) closeSourceManager();
-    else if (visible('semanticSearchOverlay')) closeSemanticSearchModal();
-    else if (visible('recommendOverlay')) closeRecommendModal();
-    else if (visible('deleteConfirmOverlay')) closeDeleteConfirm();
-    else if (visible('modalOverlay')) closeModal();
-    else if (visible('logModalOverlay')) closeLogPanel();
-    else if (visible('batchAddOverlay')) closeBatchAddModal();
-    else if (visible('detailOverlay')) closeDetailPopup();
+    if (document.getElementById('detailOverlay').style.display !== 'none') closeDetailPopup();
   }
   if ((e.ctrlKey || e.metaKey) && e.key === 'k') { e.preventDefault(); if (!_mainSearchOpen) toggleMainSearch(); }
 });
@@ -4320,22 +4327,22 @@ function openSettingsModal() {
     : (savedModel || 'deepseek-chat');
   document.getElementById('settingsApiModelCustom').value = savedModel;
   updateSettingsApiModelUI();
-  document.getElementById('settingsModalOverlay').style.display = 'flex';
+  AnimeMotion.setModalOpen(document.getElementById('settingsModalOverlay'), true);
 }
 
 function closeSettingsModal() {
-  document.getElementById('settingsModalOverlay').style.display = 'none';
+  AnimeMotion.setModalOpen(document.getElementById('settingsModalOverlay'), false);
 }
 
 // ===== Log Panel =====
 let logAutoRefreshTimer = null;
 function openLogPanel() {
-  document.getElementById('logModalOverlay').style.display = 'flex';
+  AnimeMotion.setModalOpen(document.getElementById('logModalOverlay'), true);
   loadLogs();
   toggleLogAutoRefresh();
 }
 function closeLogPanel() {
-  document.getElementById('logModalOverlay').style.display = 'none';
+  AnimeMotion.setModalOpen(document.getElementById('logModalOverlay'), false);
   if (logAutoRefreshTimer) { clearInterval(logAutoRefreshTimer); logAutoRefreshTimer = null; }
 }
 function toggleLogAutoRefresh() {
@@ -4921,7 +4928,7 @@ function openAuthModal() {
   }
   authMode = 'login';
   setAuthModeUI();
-  document.getElementById('authModalOverlay').style.display = 'flex';
+  AnimeMotion.setModalOpen(document.getElementById('authModalOverlay'), true);
   document.getElementById('authUsername').value = '';
   document.getElementById('authPassword').value = '';
   document.getElementById('authPasswordConfirm').value = '';
@@ -4957,7 +4964,7 @@ function fillRememberedAccount(username) {
 }
 
 function closeAuthModal() {
-  document.getElementById('authModalOverlay').style.display = 'none';
+  AnimeMotion.setModalOpen(document.getElementById('authModalOverlay'), false);
 }
 
 function toggleAuthMode() {
@@ -5200,7 +5207,7 @@ async function switchToRememberedAccount(username) {
   await handleLogout(true);
   authMode = 'login';
   setAuthModeUI();
-  document.getElementById('authModalOverlay').style.display = 'flex';
+  AnimeMotion.setModalOpen(document.getElementById('authModalOverlay'), true);
   document.getElementById('authUsername').value = username;
   document.getElementById('authPassword').value = '';
   document.getElementById('authPasswordConfirm').value = '';
@@ -5261,7 +5268,7 @@ async function handleSwitchAccount() {
   await handleLogout(true);
   authMode = 'login';
   setAuthModeUI();
-  document.getElementById('authModalOverlay').style.display = 'flex';
+  AnimeMotion.setModalOpen(document.getElementById('authModalOverlay'), true);
   document.getElementById('authUsername').value = '';
   document.getElementById('authPassword').value = '';
   document.getElementById('authPasswordConfirm').value = '';
