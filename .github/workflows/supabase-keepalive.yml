@@ -11,7 +11,7 @@ permissions:
 jobs:
   ping:
     runs-on: ubuntu-latest
-    timeout-minutes: 2
+    timeout-minutes: 4
     steps:
       - name: Check out keepalive script
         uses: actions/checkout@v6

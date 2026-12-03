@@ -33,26 +33,52 @@ function buildRequest(target, env) {
   throw new Error(`unknown keepalive target: ${target}`);
 }
 
-async function ping(target, fetchImpl, env) {
+async function ping(target, fetchImpl, env, timing) {
   fetchImpl = fetchImpl || globalThis.fetch;
-  if (typeof fetchImpl !== 'function') throw new Error('global fetch is unavailable');
-
-  const request = buildRequest(target, env);
-  const response = await fetchImpl(request.url, request.options);
-  if (!response || !response.ok) {
-    let detail = '';
-    if (response && typeof response.text === 'function') {
-      detail = (await response.text()).trim().replace(/\s+/g, ' ').slice(0, 200);
-    }
-    throw new Error(`${target} keepalive failed: HTTP ${response ? response.status : 'unknown'}${detail ? ` ${detail}` : ''}`);
+  const sleep = timing?.sleep || (ms => new Promise(resolve => setTimeout(resolve, ms)));
+  const timeout = timing?.timeout || (ms => AbortSignal.timeout(ms));
+  const label = target === 'render' || target === 'supabase' ? target : 'unknown';
+  let request;
+  try {
+    request = buildRequest(target, env);
+    const url = new URL(request.url);
+    if (!['https:', 'http:'].includes(url.protocol) || typeof fetchImpl !== 'function') throw new Error('invalid configuration');
+  } catch {
+    throw new Error(`${label} keepalive failed: configuration after 0 attempts`);
   }
-  return { target, status: response.status };
+
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    const signal = timeout(30000);
+    let response, category, retryable = true;
+    try {
+      response = await fetchImpl(request.url, { ...request.options, signal });
+      if (!response.ok) {
+        category = `HTTP ${response.status}`;
+        retryable = response.status === 408 || response.status === 429 || (response.status >= 500 && response.status < 600);
+        if (response.body) await response.body.cancel();
+      } else {
+        // The same fetch signal bounds the body read as well as the headers.
+        const data = await response.json();
+        if (target === 'supabase' ? Array.isArray(data) : data?.status === 'ok') {
+          return { target, status: response.status, attempts: attempt };
+        }
+        category = 'invalid JSON response';
+      }
+    } catch (error) {
+      category = signal.aborted || error.name === 'TimeoutError' || error.name === 'AbortError'
+        ? 'timeout' : response?.ok ? 'invalid JSON response' : 'network';
+    }
+    if (!retryable || attempt === 3) {
+      throw new Error(`${label} keepalive failed: ${category} after ${attempt} attempt${attempt === 1 ? '' : 's'}`);
+    }
+    await sleep(attempt * 5000);
+  }
 }
 
 if (require.main === module) {
   const target = process.argv[2];
   ping(target)
-    .then((result) => console.log(`[keepalive] ${result.target} responded with HTTP ${result.status}`))
+    .then((result) => console.log(`[keepalive] ${result.target} responded with HTTP ${result.status} after ${result.attempts} attempt${result.attempts === 1 ? '' : 's'}`))
     .catch((error) => {
       console.error(`[keepalive] ${error.message}`);
       process.exitCode = 1;

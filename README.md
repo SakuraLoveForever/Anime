@@ -20,8 +20,10 @@
 
 仓库内置了两个 GitHub Actions 定时任务：
 
-- `render-keepalive.yml` 每 10 分钟请求 Render 的 `/health`，尽量减少免费实例休眠后的首次等待；
+- `render-keepalive.yml` 每 5 分钟请求 Render 的 `/health`，错开整点执行，尽量减少免费实例休眠后的首次等待；
 - `supabase-keepalive.yml` 每 12 小时查询一次 Supabase REST 接口，尽量避免 Free 项目因数据库活动不足而自动暂停。
+
+两项任务也支持在 Actions 页面手动运行。每次请求及其响应读取最多等待 30 秒；网络错误、超时、HTTP 408/429/5xx 和无效成功响应最多尝试 3 次，重试前分别等待 5 秒、10 秒。HTTP 401/403 等永久错误直接失败，便于及时发现配置问题。Render 只有返回 JSON `{"status":"ok"}` 才算成功；Supabase 需要返回 JSON 数组，HTTP 200 的 HTML 冷启动页面不算成功。任务日志只报告目标、状态或错误类别和尝试次数，不输出密钥或响应正文。
 
 在 GitHub 仓库的 **Settings → Secrets and variables → Actions** 中添加：
 
@@ -31,7 +33,15 @@
 | `SUPABASE_ANON_KEY` | Supabase 的 anon/publishable key |
 | `RENDER_HEALTH_URL` | 可选；如果不是 README 中的默认部署地址，再填你的 `/health` 地址 |
 
-这里只需要 anon/publishable key，**不要填写 `service_role` 或 `sb_secret` key**。定时任务是尽量保持活跃，不是服务可用性保证；如果 Supabase 已经暂停，需要先在 Supabase Dashboard 中手动 Resume。Supabase 官方也建议升级到付费计划来彻底避免因低活跃自动暂停。
+这里只需要 anon/publishable key，**不要填写 `service_role` 或 `sb_secret` key**。
+
+这些任务属于尽力保活，不是全天在线保证：
+
+- [Render 免费 Web 服务](https://render.com/docs/free) 在 15 分钟无流量后会休眠；同一 workspace 每月共享 750 个免费实例小时，保活不增加额度，也不绕过平台资源限制。
+- [GitHub Actions 定时任务](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule) 可能延迟，负载高时也可能丢弃；公开仓库连续 60 天无活动后，定时工作流会自动停用。不要靠制造空提交规避停用规则。
+- [Supabase Free 项目](https://supabase.com/docs/guides/deployment/going-into-prod) 可能因连续 7 天低活动而暂停；若已暂停，先在 Dashboard 中 Resume。定期只读查询也不构成平台不会暂停的承诺。
+
+可另设一个每 6 小时运行的 Codex 本机心跳，检查工作流是否启用、最近结果是否正常，并对因仓库不活跃而停用的保活任务重新启用，对过期或失败的检查手动补跑并跟进结果。它是运维监督，不是每 5 分钟的请求源；依赖本机与 Codex 正常运行，不能替代常驻云端基础设施。是否已经启用，以实际自动化记录为准。若需要平台支持的持续可用性，应另行确认付费方案；本项目不会自动升级或产生付费配置变更。
 
 ### 注册 / 登录
 
