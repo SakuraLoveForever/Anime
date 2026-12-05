@@ -1,0 +1,43 @@
+name: Verify live deployment and covers
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out the deployment revision
+        uses: actions/checkout@v6
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - name: Install isolated Playwright and Chromium
+        env:
+          PLAYWRIGHT_DIR: ${{ runner.temp }}/anime-live-playwright
+        run: |
+          npm install --prefix "$PLAYWRIGHT_DIR" --no-save --package-lock=false playwright@1.58.2
+          node "$PLAYWRIGHT_DIR/node_modules/playwright/cli.js" install --with-deps chromium
+
+      - name: Wait for this revision and verify public covers
+        env:
+          NODE_PATH: ${{ runner.temp }}/anime-live-playwright/node_modules
+          EXPECTED_SHA: ${{ github.sha }}
+        run: node scripts/check-live-covers.cjs
+
+      - name: Upload live browser evidence
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: anime-live-covers-${{ github.run_id }}
+          path: logs/live-covers/
+          if-no-files-found: warn
+          retention-days: 7
