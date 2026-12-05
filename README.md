@@ -4,7 +4,7 @@
 
 ## 画面预览
 
-<img width="1864" height="995" alt="Clip_20260518_004804" src="https://github.com/user-attachments/assets/ee20b1fb-3088-4193-ad52-da9d974d7311" />
+<img width="2504" height="1355" alt="image" src="https://github.com/user-attachments/assets/26cadcc8-7ea4-46b1-9d9a-1473e48b2ee8" />
 
 https://github.com/user-attachments/assets/27c50817-ea57-45ab-ba78-b9cfc36e9bcf
 
