@@ -47,7 +47,7 @@
     const doc = win.document;
     const reduced = win.matchMedia('(prefers-reduced-motion: reduce)');
     const fine = win.matchMedia('(hover: hover) and (pointer: fine)');
-    const active = new Set(), modals = new Map(), grids = new WeakMap();
+    const active = new Set(), modals = new Map(), grids = new WeakMap(), cardTemplates = new WeakMap();
     const ease = 'cubic-bezier(.16,1,.3,1)';
     let tilted = null, tiltFrame = 0;
     let scrollX = win.scrollX, scrollY = win.scrollY;
@@ -147,7 +147,11 @@
       const existing = new Map([...grid.children].map(card => [card.dataset.aid, card]));
       const nodes = [...template.content.children].map(card => {
         const old = existing.get(card.dataset.aid);
-        return old && old.outerHTML === card.outerHTML ? old : card;
+        const source = card.outerHTML;
+        // Compare authored content, not runtime image fallback URLs or motion styles.
+        if (old && cardTemplates.get(old) === source) return old;
+        cardTemplates.set(card, source);
+        return card;
       });
       let cursor = grid.firstElementChild;
       nodes.forEach(node => {

@@ -513,7 +513,7 @@
     position: relative; aspect-ratio: 3/4; overflow: hidden;
     background: color-mix(in srgb, var(--color-primary) 4%, transparent);
   }
-  .card-cover-img { width: 100%; height: 100%; object-fit: cover; }
+  .card-cover-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
   .card-cover-overlay {
     position: absolute; inset: 0;
     background: linear-gradient(to top, rgba(0,0,0,0.5) 0%, transparent 30%);
@@ -1571,6 +1571,7 @@
 <script src="js/deepseek-model-core.js"></script>
 <script src="js/modal-request-core.js"></script>
 <script src="js/ui-motion.js"></script>
+<script src="js/cover-loader.js"></script>
 
 <script>
 // ===== Config =====
@@ -3007,6 +3008,7 @@ function renderCards() {
 
   if (list.length === 0) {
     AnimeMotion.replaceGrid(grid, `<div class="empty-state"><div class="empty-icon">🎬</div><p>${animeList.length === 0 ? '还没有添加任何番剧，点击「＋ 添加番剧」开始吧！' : '没有找到匹配的番剧'}</p></div>`, previous);
+    AnimeCovers.attach(grid, BACKEND_URL);
     return;
   }
 
@@ -3020,9 +3022,9 @@ function renderCards() {
 
     let coverHTML;
     if (a.cover) {
-      coverHTML = `<img class="card-cover-img" src="${escapeHtml(a.cover)}" alt="${escapeHtml(a.title)}" loading="lazy" decoding="async" width="240" height="320" referrerpolicy="no-referrer" onerror="if(this.src.slice(0,4)!=='/api'){this.src='/api/proxy-image?url='+encodeURIComponent(this.src)}else{this.style.display='none';this.nextElementSibling.style.display='flex'}">`;
       const [c1,c2] = getCoverGradient(a.id);
-      coverHTML += `<div class="card-cover-gradient" style="display:none;background:linear-gradient(135deg,${c1},${c2})">${escapeHtml(a.title[0]||'')}</div>`;
+      coverHTML = `<div class="card-cover-gradient" style="background:linear-gradient(135deg,${c1},${c2})" aria-hidden="true">${escapeHtml(a.title[0]||'番')}</div>`;
+      coverHTML += `<img class="card-cover-img" src="${escapeHtml(a.cover)}" data-cover-src="${escapeHtml(a.cover)}" alt="${escapeHtml(a.title)}" loading="lazy" decoding="async" width="240" height="320" referrerpolicy="no-referrer">`;
     } else {
       const [c1,c2] = getCoverGradient(a.id);
       coverHTML = `<div class="card-cover-gradient" style="background:linear-gradient(135deg,${c1},${c2})">${escapeHtml(a.title[0]||'番')}</div>`;
@@ -3046,6 +3048,7 @@ function renderCards() {
         </div>
       </div>`;
   }).join(''), previous);
+  AnimeCovers.attach(grid, BACKEND_URL);
   if (detailPopupId !== null) renderDetailPopup(detailPopupId);
 }
 
