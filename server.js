@@ -777,19 +777,7 @@ async function callAI(query, userId, category, fallbackApiKey, requestedModel) {
     return await resp.json();
   }
 
-  let json;
-  try {
-    json = await request(model);
-  } catch (e) {
-    // If the selected model is rejected (bad id / not found) or a server error,
-    // retry once with the well-known deepseek-chat so the fill still works.
-    // (401 = bad API key, retrying won't help.)
-    if (model !== 'deepseek-chat' && e.status !== 401) {
-      json = await request('deepseek-chat');
-    } else {
-      throw e;
-    }
-  }
+  const json = await request(model);
 
   const content = json.choices?.[0]?.message?.content || '';
   const jsonMatch = content.match(/\{[\s\S]*\}/);
@@ -1095,11 +1083,11 @@ app.post('/api/test-ai', optionalAuth, async (req, res) => {
     const resp = await fetch('https://api.deepseek.com/v1/chat/completions', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiKey}` },
-      body: JSON.stringify({
+      body: JSON.stringify(buildDeepSeekChatRequest({
         model,
         messages: [{ role: 'user', content: 'Hi' }],
-        max_tokens: 10,
-      }),
+        maxTokens: 10,
+      })),
       signal: AbortSignal.timeout(10000),
     });
     if (resp.ok) {
@@ -1255,7 +1243,7 @@ async function ensureUserSettings(supabase, userId) {
       api_key: '',
       api_provider: 'deepseek',
       api_url: 'https://api.deepseek.com',
-      api_model: 'deepseek-v4-flash',
+      api_model: 'deepseek-flash',
     });
   }
 }
@@ -1333,7 +1321,7 @@ app.get('/api/auth/api-key', authMiddleware, async (req, res) => {
     apiKeyMasked: key ? key.slice(0, 6) + '****' + key.slice(-4) : '',
     apiProvider: provider,
     apiUrl: (data && data.api_url) || 'https://api.deepseek.com',
-    apiModel: provider === 'deepseek' ? normalizeDeepSeekModel(data && data.api_model) : ((data && data.api_model) || 'deepseek-v4-flash'),
+    apiModel: provider === 'deepseek' ? normalizeDeepSeekModel(data && data.api_model) : ((data && data.api_model) || 'deepseek-flash'),
   });
 });
 
@@ -1351,7 +1339,7 @@ app.post('/api/auth/api-key', authMiddleware, async (req, res) => {
   if (apiModel !== undefined) {
     updates.api_model = apiProvider === 'deepseek'
       ? normalizeDeepSeekModel(apiModel)
-      : String(apiModel || '').trim() || 'deepseek-v4-flash';
+      : String(apiModel || '').trim() || 'deepseek-flash';
   }
   updates.updated_at = new Date().toISOString();
 

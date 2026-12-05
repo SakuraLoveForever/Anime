@@ -1445,7 +1445,7 @@
         <input type="text" id="settingsApiUrl" placeholder="https://api.deepseek.com">
       </div>
       <div class="modal-field">
-        <label>API Key <span style="font-size:0.7rem;opacity:0.5">（仅保存在本地 localStorage）</span></label>
+        <label>API Key <span style="font-size:0.7rem;opacity:0.5">（本地保存；云端登录后同步到个人设置）</span></label>
         <div style="display:flex;gap:8px">
           <input type="password" id="settingsApiKey" placeholder="sk-..." style="flex:1">
           <button class="btn-ai-fill" onclick="toggleApiKeyVisibility()" style="white-space:nowrap">👁 显示</button>
@@ -4327,7 +4327,7 @@ function openSettingsModal() {
   var savedModel = getScopedItem('anime_api_model', '') || '';
   document.getElementById('settingsApiModel').value = window.DeepSeekModelCore
     ? window.DeepSeekModelCore.normalizeDeepSeekModel(savedModel)
-    : (savedModel || 'deepseek-chat');
+    : (savedModel || 'deepseek-flash');
   document.getElementById('settingsApiModelCustom').value = savedModel;
   updateSettingsApiModelUI();
   AnimeMotion.setModalOpen(document.getElementById('settingsModalOverlay'), true);
@@ -4425,7 +4425,7 @@ function updateSettingsApiModelUI() {
   if (select) select.style.display = isDeepSeek ? '' : 'none';
   if (customInput) customInput.style.display = isDeepSeek ? 'none' : '';
   if (hint) hint.textContent = isDeepSeek
-    ? (hint.textContent || '选择 DeepSeek 官方模型')
+    ? (hint.textContent || '统一使用最新 DeepSeek Flash')
     : '自定义兼容接口请填写该接口支持的模型名称';
   if (isDeepSeek) updateSettingsApiModelHint();
 }
@@ -4436,7 +4436,7 @@ function getConfiguredApiModel() {
   if (provider === 'deepseek' && window.DeepSeekModelCore) {
     return window.DeepSeekModelCore.normalizeDeepSeekModel(model);
   }
-  return model || 'deepseek-chat';
+  return model || 'deepseek-flash';
 }
 
 function toggleApiKeyVisibility() {
@@ -4496,8 +4496,8 @@ async function saveSettings() {
   const selectedModel = provider === 'deepseek'
     ? (window.DeepSeekModelCore
       ? window.DeepSeekModelCore.normalizeDeepSeekModel(document.getElementById('settingsApiModel').value)
-      : 'deepseek-chat')
-    : (document.getElementById('settingsApiModelCustom').value.trim() || 'deepseek-chat');
+      : 'deepseek-flash')
+    : (document.getElementById('settingsApiModelCustom').value.trim() || 'deepseek-flash');
 
   // Update backend URL
   if (backendUrl !== BACKEND_URL) {

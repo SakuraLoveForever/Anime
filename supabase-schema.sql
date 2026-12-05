@@ -9,7 +9,7 @@ CREATE TABLE IF NOT EXISTS user_settings (
   api_key text DEFAULT '',
   api_provider text DEFAULT 'deepseek',
   api_url text DEFAULT 'https://api.deepseek.com',
-  api_model text DEFAULT 'deepseek-chat',
+  api_model text DEFAULT 'deepseek-flash',
   theme text DEFAULT 'anime',
   search_history jsonb DEFAULT '[]'::jsonb,
   created_at timestamptz DEFAULT now(),
@@ -17,7 +17,8 @@ CREATE TABLE IF NOT EXISTS user_settings (
 );
 
 -- Add the model field for existing Supabase projects created before model selection was added.
-ALTER TABLE user_settings ADD COLUMN IF NOT EXISTS api_model text DEFAULT 'deepseek-chat';
+ALTER TABLE user_settings ADD COLUMN IF NOT EXISTS api_model text DEFAULT 'deepseek-flash';
+ALTER TABLE user_settings ALTER COLUMN api_model SET DEFAULT 'deepseek-flash';
 
 ALTER TABLE user_settings ENABLE ROW LEVEL SECURITY;
 

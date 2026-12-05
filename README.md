@@ -1,171 +1,94 @@
 # 追番管理器
 
-自定义看番追剧管理工具，支持多源搜索、DeepSeek AI 智能填充、多封面管理。
+管理番剧与影视清单：多源搜索、DeepSeek Flash 信息补全、多封面切换与云端同步。
 
-## 画面预览
+[在线使用](https://anime-tracker-0ptb.onrender.com/) · [本地启动](#本地启动) · [AI 设置](#ai-设置) · [部署](#部署与保活)
+
+## 预览
 
 <img width="2504" height="1355" alt="image" src="https://github.com/user-attachments/assets/26cadcc8-7ea4-46b1-9d9a-1473e48b2ee8" />
 
 https://github.com/user-attachments/assets/27c50817-ea57-45ab-ba78-b9cfc36e9bcf
 
-## 在线网页模式
+## 功能
 
-[番剧管理](https://anime-tracker-0ptb.onrender.com/)
+- **清单管理**：待看 / 正在看 / 已看完、集数进度、分类、标签、排序与精简视图。
+- **快速添加**：手动录入、批量添加、Bangumi / MyAnimeList / AniList 搜索及链接解析。
+- **Flash 补全**：生成中文简介、分类、评分、标签与集数；支持单条补全、批量补齐缺失信息和重新分类。
+- **封面管理**：搜索多张封面、上传自定义图片、切换主封面；优先加载可见卡片。
+- **智能推荐**：根据清单中的类型与评分匹配作品，使用 Jikan 数据，无需 AI Key。
+- **数据与交互**：本地多账号、Supabase 云端同步、JSON 导入 / 导出、多主题与平滑动效。
 
-在线版完整支持搜索番剧、AI 智能填充、链接解析等全部功能，基于 **Supabase** 提供多用户云端同步。
+## 本地启动
 
-> 首次访问 Render 可能需要等待 ~30 秒唤醒（免费实例休眠）。页面会自动检测并重试后端，唤醒成功后会自动更新为“后端已连接”，无需手动点击。
+安装 [Node.js 20+](https://nodejs.org/)，下载或克隆项目后，双击 **`start.bat`**。脚本自动安装依赖、启动服务并打开浏览器。
 
-### 自动保活（可选）
-
-仓库内置了两个 GitHub Actions 定时任务：
-
-- `render-keepalive.yml` 每 5 分钟请求 Render 的 `/health`，错开整点执行，尽量减少免费实例休眠后的首次等待；
-- `supabase-keepalive.yml` 每 12 小时查询一次 Supabase REST 接口，尽量避免 Free 项目因数据库活动不足而自动暂停。
-
-两项任务也支持在 Actions 页面手动运行。每次请求及其响应读取最多等待 30 秒；网络错误、超时、HTTP 408/429/5xx 和无效成功响应最多尝试 3 次，重试前分别等待 5 秒、10 秒。HTTP 401/403 等永久错误直接失败，便于及时发现配置问题。Render 只有返回 JSON `{"status":"ok"}` 才算成功；Supabase 需要返回 JSON 数组，HTTP 200 的 HTML 冷启动页面不算成功。任务日志只报告目标、状态或错误类别和尝试次数，不输出密钥或响应正文。
-
-在 GitHub 仓库的 **Settings → Secrets and variables → Actions** 中添加：
-
-| Secret | 值 |
-|------|------|
-| `SUPABASE_URL` | 你的 Supabase 项目 URL，例如 `https://项目引用.supabase.co` |
-| `SUPABASE_ANON_KEY` | Supabase 的 anon/publishable key |
-| `RENDER_HEALTH_URL` | 可选；如果不是 README 中的默认部署地址，再填你的 `/health` 地址 |
-
-这里只需要 anon/publishable key，**不要填写 `service_role` 或 `sb_secret` key**。
-
-这些任务属于尽力保活，不是全天在线保证：
-
-- [Render 免费 Web 服务](https://render.com/docs/free) 在 15 分钟无流量后会休眠；同一 workspace 每月共享 750 个免费实例小时，保活不增加额度，也不绕过平台资源限制。
-- [GitHub Actions 定时任务](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule) 可能延迟，负载高时也可能丢弃；公开仓库连续 60 天无活动后，定时工作流会自动停用。不要靠制造空提交规避停用规则。
-- [Supabase Free 项目](https://supabase.com/docs/guides/deployment/going-into-prod) 可能因连续 7 天低活动而暂停；若已暂停，先在 Dashboard 中 Resume。定期只读查询也不构成平台不会暂停的承诺。
-
-可另设一个每 6 小时运行的 Codex 本机心跳，检查工作流是否启用、最近结果是否正常，并对因仓库不活跃而停用的保活任务重新启用，对过期或失败的检查手动补跑并跟进结果。它是运维监督，不是每 5 分钟的请求源；依赖本机与 Codex 正常运行，不能替代常驻云端基础设施。是否已经启用，以实际自动化记录为准。若需要平台支持的持续可用性，应另行确认付费方案；本项目不会自动升级或产生付费配置变更。
-
-### 注册 / 登录
-
-打开网页后，点击右上角 **🔐 登录** 按钮：
-
-- 输入邮箱和密码，点击注册即可创建账号
-- 注册后自动登录，所有数据保存在云端
-- 后续登录同一账号即可跨设备同步番剧数据
-
-### AI 功能
-
-点击右上角 ⚙ → 填入你的 [DeepSeek API Key](https://platform.deepseek.com/api_keys) → 选择模型 → 点击「🧪 测试」→ 保存。API 地址默认使用 `https://api.deepseek.com`。
-
-- **DeepSeek Chat**（`deepseek-chat`）— 通用快捷模型，速度快、成本低，适合日常补全使用（默认）；
-- **DeepSeek V4 Flash**（`deepseek-v4-flash`）— 速度快、成本低，推荐日常使用；
-- **DeepSeek V4 Pro**（`deepseek-v4-pro`）— 复杂推理和信息整理质量更高；
-- **DeepSeek V4 Flash Vision（实验版）**（`deepseek-v4-flash-vision-exp`）— 支持图片输入。当前项目的 AI 补全流程仍以文字为主，选择该模型不会自动上传封面图片。
-
-> 「一键AI补全」只对**缺失信息**的番剧执行，用有限并发同时补全，并只在全部结束后保存/渲染一次。**文字（简介/分类/评分/标签/集数）优先由 DeepSeek 生成**（模型报错时自动回退到 `deepseek-chat`，避免卡在无效模型上）；**封面通过 AniList 获取，且 AniList 会在 AI 缺数据时兜底补齐动画信息**，实测其它源在当前网络下不可用（已移除）。批量速度显著提升。
-
-模型名称和能力以 [DeepSeek 官方模型文档](https://api-docs.deepseek.com/quick_start/pricing) 为准；Vision 的图片输入格式见 [官方 Vision 文档](https://api-docs.deepseek.com/guides/vision/)。
-
-- 每个人的 API Key 只保存在自己浏览器中，不会上传到服务器
-- 添加番剧时点击「🤖 AI 填充」自动补全信息
-- 番剧卡片上的「AI」按钮可强制重新搜索并覆盖全部字段
-- 顶栏「🤖 一键AI补全」批量为缺失信息的番剧补充数据
-- 顶栏「🔄 重新分类」批量 AI 重新识别番剧分类
-- 顶栏「🎯 智能推荐」根据番剧口味推荐相似作品
-
-### 封面管理
-
-- **多封面支持**：每部番剧可存储多张封面图片，随时切换
-- 顶栏「🎨 探索更多封面」一键为全部或选中番剧搜索封面（新封面替换旧的可选项，当前主封面保留）
-- 编辑弹窗（左键卡片）和详情弹窗（右键卡片）均可获取封面并点击切换
-- 支持上传自定义封面图片
-
-### 卡片视图模式
-
-- **展开模式**：完整卡片（封面、标签、进度条、评分）
-- **精简模式**：紧凑列表（仅番名、进度、评分），点击排序栏 📋 按钮切换
-
-### 数据备份
-
-点击右上角齿轮 ⚙ → 设置面板底部「数据管理」：
-
-| 操作 | 说明 |
-|------|------|
-| 📥 导出数据 | 将所有番剧、收藏夹、搜索源、设置打包下载为 JSON 文件 |
-| 📤 导入数据 | 选择备份文件恢复数据，在线模式下自动同步到云端 |
-
-> 建议定期导出备份，方便迁移或恢复数据。
-
-### 数据存储
-
-- **Supabase Auth** — 用户名/密码登录认证
-- **Supabase Database** — 番剧列表、文件夹、搜索源（按用户隔离）
-- 首次登录后，本地存储的番剧数据会自动合并上传到云端
-
-## 本地搭建（最简单方式）
-
-本地版只需要 Node.js。前端文件已经包含在项目中，不需要单独启动前端，也不需要执行构建命令。
-
-### 第一次使用
-
-1. 安装 [Node.js 20+](https://nodejs.org/)，安装后重新打开终端。
-2. 下载项目：
-   - 熟悉 Git：执行 `git clone https://github.com/SakuraLoveForever/Anime.git`，然后进入 `Anime` 文件夹；
-   - 不熟悉 Git：在 GitHub 点击 **Code → Download ZIP**，解压后打开项目文件夹。
-3. 双击项目根目录的 **`start.bat`**。
-
-`start.bat` 会自动检查 Node.js、自动安装依赖、启动服务，并在服务准备好后打开浏览器。第一次启动需要等待一会儿，之后直接双击即可。
-
-打开地址：<http://localhost:3456/>
-
-### 离线版登录多个账号
-
-本地部署不需要 Supabase 也可以登录。打开页面后，点击右上角 **🔐 登录**，使用“用户名 + 密码”注册本地账号；在账号菜单中可以退出或切换其他账号。
-
-- 同一台电脑、同一个浏览器可以注册多个本地账号。
-- 每个账号的番剧、收藏夹、搜索记录、主题、精简模式和 API Key 都是独立的。
-- 第一次注册时，如果之前保存过未登录数据，程序会询问是否迁移到新账号。
-- 本地账号只保存在当前浏览器，不是云端账号；清除浏览器数据、更换浏览器或换电脑后不会自动带过去。
-- 如果项目配置了 Supabase，选择在线模式时仍使用邮箱云端账号；没有 Supabase 配置时会自动使用本地账号。
-
-### 其他启动方式
-
-如果不使用 `start.bat`，也可以在包含 `package.json` 和 `server.js` 的项目根目录执行：
+也可在项目根目录运行：
 
 ```bash
+git clone https://github.com/SakuraLoveForever/Anime.git
+cd Anime
 npm install
 npm start
 ```
 
-启动后不要关闭终端窗口；停止服务按 `Ctrl+C` 即可。
+访问 <http://localhost:3456/>。无需前端构建；保持终端运行，按 `Ctrl+C` 停止。
 
-### 常见问题
+- 未配置 Supabase 时，可在登录入口注册本地账号，各账号数据独立。
+- 本地账号保存在当前浏览器；清除浏览器数据或换设备前，请在「设置 → 数据管理」导出 JSON。
+- 导入会覆盖当前数据；云端模式下会同步到云端。
 
-- **浏览器显示 `ERR_CONNECTION_REFUSED`**：服务没有启动。重新双击 `start.bat`，或在项目根目录执行 `npm start`。
-- **提示找不到 Node.js 或 npm**：重新安装 Node.js 20+，然后重新打开终端。
-- **提示端口 `3456` 已被占用**：关闭已经运行的旧服务后，再启动 `start.bat`。
-- **依赖安装失败**：确认网络正常后重新双击 `start.bat`；脚本会继续补齐缺失依赖。
-- **显示“后端未连接”**：页面会自动持续检测；如果刚部署的在线后端正在唤醒，请等待状态自动更新，也可以点击状态文字立即重试。
+## AI 设置
 
-### 配置 API Key
+打开「设置」，填入 [DeepSeek API Key](https://platform.deepseek.com/api_keys)，点击「测试 API 连接」，成功后保存。
 
-1. 打开浏览器访问 `http://localhost:3456`
-2. 点击顶栏右侧 ⚙ 齿轮按钮
-3. 粘贴你的 DeepSeek API Key（以 `sk-` 开头）
-4. 选择要使用的 DeepSeek 模型（默认 DeepSeek Chat）
-5. 点击「🧪 测试」验证连通性
-6. 测试成功后点击「保存」
+- DeepSeek 仅使用 **`deepseek-flash`**，跟随官方最新 Flash；旧模型设置自动统一为 Flash，不再切换或回退到 Chat / Pro / 实验模型。
+- 信息补全、重新分类与连接测试统一采用**非思考模式**，适配短文本输出，减少等待。
+- 当前 AI 流程只发送文字，不上传封面。图片由 AniList 和网络图片搜索获取；Flash 本身支持图片输入，不代表本项目已接入图片识别。
+- 添加时用「AI 填充」；顶栏「一键 AI 补全」只补缺失信息；卡片「AI」会重新补全并覆盖对应信息。
+- Key 保存在本地浏览器；云端登录后也会保存到个人 Supabase 设置。AI 请求经后端转发到 DeepSeek。导出的备份包含设置与 Key，请妥善保管。
 
-如果是已有的 Supabase 项目，需要在 Supabase SQL Editor 中执行一次以下迁移，为账号设置增加模型字段：
+模型与参数以 [官方模型文档](https://api-docs.deepseek.com/quick_start/pricing/) 和 [思考模式文档](https://api-docs.deepseek.com/guides/thinking_mode/) 为准。
+
+## 部署与保活
+
+Node.js 服务启动命令为 `npm start`，端口读取 `PORT`（默认 `3456`），健康检查路径为 `/health`。
+
+使用 Supabase 云端账号与同步时：
+
+1. 新项目在 SQL Editor 执行 [supabase-schema.sql](supabase-schema.sql)，创建表与按用户隔离的 RLS 策略。
+2. 为后端配置 `SUPABASE_URL`、`SUPABASE_ANON_KEY`、`SUPABASE_SERVICE_ROLE_KEY`。`service_role` 仅用于后端，勿放入前端或公开仓库。
+3. 网页通过 `/api/config` 获取公开连接信息；注册 / 登录云端账号后同步数据。已有本地数据会在首次登录时合并。
+
+已有数据库若缺少模型字段，在 SQL Editor 执行：
 
 ```sql
-ALTER TABLE user_settings ADD COLUMN IF NOT EXISTS api_model text DEFAULT 'deepseek-chat';
+ALTER TABLE user_settings ADD COLUMN IF NOT EXISTS api_model text DEFAULT 'deepseek-flash';
+ALTER TABLE user_settings ALTER COLUMN api_model SET DEFAULT 'deepseek-flash';
 ```
 
-### 添加番剧
+旧行无需批量修改，应用读取 DeepSeek 设置时统一使用 Flash。
 
-点击顶栏「＋ 添加番剧」按钮：
+### GitHub Actions 保活
 
-- **手动输入** — 输入番剧名称，后端自动从 Bangumi / MyAnimeList / AniList 搜索并填充信息
-- **AI 填充** — 先输入名称，再点击「🤖 AI 填充」让 DeepSeek 智能补全
-- **粘贴链接** — 支持 Bangumi、MyAnimeList、AniList 等链接，自动抓取解析
-- **批量添加** — 点击「📋 批量添加」，一行一个名字快速录入
-- **自定义来源** — 左侧边栏可添加自己的番剧搜索网站
+仓库内置 `render-keepalive.yml`（每 5 分钟请求 `/health`）与 `supabase-keepalive.yml`（每 12 小时只读查询），均支持手动运行。失败请求最多尝试 3 次，日志不输出密钥或响应正文。
+
+在仓库 **Settings → Secrets and variables → Actions** 配置：
+
+| Secret | 用途 |
+| --- | --- |
+| `SUPABASE_URL` | Supabase 项目 URL |
+| `SUPABASE_ANON_KEY` | anon / publishable key；不要使用 service_role / secret key |
+| `RENDER_HEALTH_URL` | 可选；默认使用上方在线地址的 `/health` |
+
+保活是尽力而为：Render 免费实例无流量 15 分钟会休眠，workspace 每月共享 750 小时；Actions 定时任务可能延迟或丢弃，公开仓库 60 天无活动会自动停用；Supabase Free 低活动项目仍可能暂停，已暂停时需在 Dashboard 恢复。它们不提供全天在线保证，也不会自动升级付费方案。详见 [Render](https://render.com/docs/free)、[GitHub Actions](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)、[Supabase](https://supabase.com/docs/guides/deployment/going-into-prod)。
+
+## 常见问题与测试
+
+- **后端未连接 / 首次打开较慢**：等待实例唤醒；页面会自动检测并重试，也可点击连接状态重试。
+- **本地连接被拒绝**：重新运行 `start.bat` 或 `npm start`；确认 Node.js 已安装、端口 `3456` 未被旧服务占用。
+- **封面延迟**：图片源与代理网络会影响速度；卡片会优先尝试原图，慢响应时尝试后端图片代理。
+
+```bash
+npm test
+```
