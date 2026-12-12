@@ -116,7 +116,6 @@ function setStatusFilter(status) {
     document.querySelectorAll('[data-cat]').forEach(el => el.classList.remove('active'));
   }
   currentStatusFilter = status;
-  document.getElementById('searchInput').value = '';
   updateStatHighlight(status);
   renderCards();
 }
