@@ -25,10 +25,10 @@ async function main() {
       return;
     }
     const file = url.pathname === '/' ? 'index.html' : decodeURIComponent(url.pathname.slice(1));
-    if (!/^(index\.html|js\/[^/]+\.js|public\/[^/]+\.css)$/.test(file)) { res.writeHead(404).end(); return; }
+    if (!/^(index\.html|js\/[^/]+\.js|public\/[^/]+\.(?:css|webp)|vendor\/supabase\.js)$/.test(file)) { res.writeHead(404).end(); return; }
     try {
-      res.setHeader('Content-Type', file.endsWith('.js') ? 'application/javascript' : file.endsWith('.css') ? 'text/css' : 'text/html');
-      res.end(await fs.readFile(path.join(root, file)));
+      res.setHeader('Content-Type', file.endsWith('.js') ? 'application/javascript' : file.endsWith('.webp') ? 'image/webp' : file.endsWith('.css') ? 'text/css' : 'text/html');
+      res.end(await fs.readFile(path.join(root, file === 'vendor/supabase.js' ? 'node_modules/@supabase/supabase-js/dist/umd/supabase.js' : file)));
     } catch { res.writeHead(404).end(); }
   });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));

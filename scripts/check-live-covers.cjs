@@ -12,6 +12,10 @@ const files = [
   { file: 'index.html', route: '/' },
   { file: 'js/cover-loader.js', route: '/js/cover-loader.js' },
   { file: 'js/ui-motion.js', route: '/js/ui-motion.js' },
+  { file: 'js/library-view.js', route: '/js/library-view.js' },
+  { file: 'js/library-core.js', route: '/js/library-core.js' },
+  { file: 'public/app.css', route: '/public/app.css' },
+  { file: 'js/bootstrap.js', route: '/js/bootstrap.js' },
 ];
 const hash = value => crypto.createHash('sha256').update(value.toString('utf8').replace(/\r\n/g, '\n')).digest('hex');
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -42,7 +46,7 @@ async function waitForDeployment(expectedSha, report) {
     if (attempt.assets.every(item => item.matches)) return expected;
     await delay(Math.max(0, Math.min(15000, deadline - Date.now())));
   }
-  throw new Error('Deployment did not serve all three expected commit assets within 10 minutes');
+  throw new Error('Deployment did not serve all expected commit assets within 10 minutes');
 }
 
 async function publicCovers(report) {

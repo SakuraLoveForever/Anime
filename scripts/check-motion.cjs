@@ -25,10 +25,10 @@ async function main() {
       return;
     }
     const file = url.pathname === '/' ? 'index.html' : decodeURIComponent(url.pathname.slice(1));
-    if (file.includes('..') || !/^(index\.html|js\/[^/]+\.js|public\/[^/]+\.css)$/.test(file)) { res.writeHead(404); res.end(); return; }
+    if (file.includes('..') || !/^(index\.html|js\/[^/]+\.js|public\/[^/]+\.(?:css|webp)|vendor\/supabase\.js)$/.test(file)) { res.writeHead(404); res.end(); return; }
     try {
-      res.setHeader('Content-Type', file.endsWith('.css') ? 'text/css' : file.endsWith('.js') ? 'application/javascript' : 'text/html');
-      res.end(await fs.readFile(path.join(root, file)));
+      res.setHeader('Content-Type', file.endsWith('.webp') ? 'image/webp' : file.endsWith('.css') ? 'text/css' : file.endsWith('.js') ? 'application/javascript' : 'text/html');
+      res.end(await fs.readFile(path.join(root, file === 'vendor/supabase.js' ? 'node_modules/@supabase/supabase-js/dist/umd/supabase.js' : file)));
     } catch { res.writeHead(404); res.end(); }
   });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
@@ -38,6 +38,43 @@ async function main() {
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
+  const modalOpacitySamples = [];
+  async function checkOpaqueModal(mode, theme) {
+    const samples = await page.evaluate(async mode => {
+      if (mode === 'edit') openEditModal(1); else openAddModal();
+      const overlay = document.querySelector('#modalOverlay');
+      const panel = overlay.querySelector('.edit-modal-box');
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 1;
+      const context = canvas.getContext('2d');
+      function sample(stage) {
+        const background = getComputedStyle(panel).backgroundColor;
+        context.clearRect(0, 0, 1, 1);
+        context.fillStyle = background;
+        context.fillRect(0, 0, 1, 1);
+        return { stage, overlayOpacity: getComputedStyle(overlay).opacity,
+          panelOpacity: getComputedStyle(panel).opacity, panelBackground: background,
+          panelAlpha: context.getImageData(0, 0, 1, 1).data[3],
+          animations: overlay.getAnimations({ subtree: true }).map(animation => ({ currentTime: animation.currentTime, playState: animation.playState })) };
+      }
+      // Observe the real running animation; never pause or seek past its transparent frames.
+      const samples = [sample('initial')];
+      await new Promise(requestAnimationFrame);
+      samples.push(sample('first-frame'));
+      await new Promise(resolve => setTimeout(resolve, 100));
+      samples.push(sample('100ms'));
+      return samples;
+    }, mode);
+    modalOpacitySamples.push({ mode, theme, samples });
+    await fs.writeFile(path.join(output, 'modal-opacity-probe.json'), JSON.stringify(modalOpacitySamples, null, 2));
+    for (const sample of samples) {
+      assert.equal(sample.overlayOpacity, '1', `${theme}/${mode}/${sample.stage}: overlay never fades the dialog through`);
+      assert.equal(sample.panelOpacity, '1', `${theme}/${mode}/${sample.stage}: panel stays opaque`);
+      assert.equal(sample.panelAlpha, 255, `${theme}/${mode}/${sample.stage}: panel has a solid background (${sample.panelBackground})`);
+    }
+    await page.evaluate(() => closeModal());
+    await page.waitForFunction(() => document.querySelector('#modalOverlay').style.display === 'none');
+  }
   try {
     await page.goto(`http://127.0.0.1:${server.address().port}/`);
     await page.waitForFunction(() => typeof AnimeMotion !== 'undefined' && document.querySelector('.empty-state'));
@@ -58,6 +95,8 @@ async function main() {
     }
     assert.equal(titleTyping.add.after, 'focus-probe', 'adding accepts immediate keyboard typing in the title field');
     assert.equal(titleTyping.edit.after, titleTyping.edit.before + 'focus-probe', 'editing accepts immediate keyboard typing in the title field');
+    await checkOpaqueModal('add', 'anime');
+    await checkOpaqueModal('edit', 'anime');
     await page.evaluate(() => { window.firstCard = document.querySelector('.anime-card'); renderCards(); });
     assert.equal(await page.evaluate(() => firstCard === document.querySelector('.anime-card')), true, 'unchanged card DOM is retained');
     assert.equal(await page.evaluate(() => document.querySelector('#cardGrid').getAnimations({ subtree: true }).filter(a => a.playState === 'running').length), 0, 'unchanged list never replays entrances');
@@ -179,13 +218,24 @@ async function main() {
       await page.waitForTimeout(400);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, `${theme} desktop overflow`);
       await page.screenshot({ path: path.join(output, `theme-${theme}.png`) });
+      await checkOpaqueModal('add', theme);
     }
     await page.evaluate(() => applyTheme('anime'));
+    await page.setViewportSize({ width: 769, height: 844 });
+    await page.waitForTimeout(400);
+    const breakpointScrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+    assert(breakpointScrollWidth <= 769, 'desktop layout fits immediately above the mobile breakpoint');
+    assert.equal(await page.locator('.anime-card').evaluateAll(cards => cards.some(card => card.getBoundingClientRect().right > innerWidth)), false, '769px cards stay within viewport');
     await page.setViewportSize({ width: 390, height: 844 });
     await page.waitForTimeout(400);
     const mobileScrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
-    // Baseline HEAD also measures 503px at this 390px viewport (topbar auth/settings).
-    assert(mobileScrollWidth <= 503, 'motion must not increase existing mobile topbar overflow');
+    assert(mobileScrollWidth <= 390, 'mobile document fits its 390px viewport');
+    const mobileTools = page.getByRole('button', { name: '片库工具', exact: true });
+    assert.equal(await mobileTools.isVisible(), true, 'mobile tools retain an accessible name when the text is hidden');
+    assert.equal(await mobileTools.getAttribute('id'), 'btnLibraryTools');
+    await mobileTools.click();
+    assert.equal(await page.locator('#libraryTools').evaluate(el => el.matches(':popover-open')), true, 'named mobile tools button opens the tools');
+    await page.keyboard.press('Escape');
     assert.equal(await page.locator('.anime-card').evaluateAll(cards => cards.some(card => card.getBoundingClientRect().right > innerWidth)), false, 'mobile cards stay within viewport');
     await page.screenshot({ path: path.join(output, 'mobile.png') });
     await page.evaluate(() => { openAddModal(); closeModal(); });
@@ -201,7 +251,7 @@ async function main() {
     assert.equal(await reducedPage.evaluate(() => document.getAnimations().filter(a => a.playState === 'running').length), 0, 'initial reduced-motion preference avoids spatial animations');
     assert.equal(await reducedPage.locator('#modalOverlay').evaluate(el => el.style.display), 'none');
     await reducedContext.close();
-    const report = { passed: true, cards: 120, entranceAnimations: entrance.length, maxDelay: Math.max(...entrance.map(a => a.delay)), themes, mobileScrollWidth, knownBaselineLimitation: '390px viewport has preexisting 503px topbar overflow; motion does not increase it', errors };
+    const report = { passed: true, cards: 120, entranceAnimations: entrance.length, maxDelay: Math.max(...entrance.map(a => a.delay)), themes, breakpointScrollWidth, mobileScrollWidth, modalOpacitySamples, errors };
     await fs.writeFile(path.join(output, 'browser-check.json'), JSON.stringify(report, null, 2));
     console.log(JSON.stringify(report, null, 2));
   } finally { await context.close(); await browser.close(); await new Promise(resolve => server.close(resolve)); }

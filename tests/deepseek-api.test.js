@@ -2,42 +2,38 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const vm = require('node:vm');
-const { createRequire } = require('node:module');
+const os = require('node:os');
+const { createApp } = require('../server/app.js');
+const { createAI } = require('../server/ai.js');
 
-// Load the real route handlers without opening a port, reading credentials or contacting services.
-function loadBackend(fetch) {
-  const root = path.resolve(__dirname, '..');
-  const requireProject = createRequire(path.join(root, 'server.js'));
-  const routes = new Map();
-  const app = { use() {}, get() {}, put() {}, delete() {}, post(url, ...handlers) { routes.set(url, handlers.at(-1)); }, listen() {} };
-  const express = Object.assign(() => app, { json() {}, static() {} });
-  const context = vm.createContext({
-    require(name) {
-      if (name === 'express') return express;
-      if (name === 'cors') return () => undefined;
-      if (name === 'fs') return { existsSync: () => false };
-      if (name === './js/logger.js') return { debug() {}, info() {}, warn() {}, error() {} };
-      return requireProject(name);
-    },
-    __dirname: root, process: { env: {} }, console, fetch, AbortSignal, URL, Buffer,
+// Exercise the real Express app and AI service with temporary storage and an offline provider.
+async function loadBackend(t, fetch) {
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'anime-deepseek-test-'));
+  const log = { LOG_FILE: path.join(dataDir, 'test.log'), debug() {}, info() {}, warn() {}, error() {} };
+  const app = createApp({ dataDir, env: {}, fetch, log });
+  const server = await new Promise(resolve => {
+    const instance = app.listen(0, '127.0.0.1', () => resolve(instance));
   });
-  vm.runInContext(fs.readFileSync(path.join(root, 'server.js'), 'utf8'), context);
+  t.after(async () => {
+    await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+    assert.equal(path.dirname(dataDir), os.tmpdir());
+    fs.rmSync(dataDir, { recursive: true, force: true });
+  });
+  const ai = createAI({ fetch, resolveApiKey: async () => '' });
   return {
-    callAI: (...args) => context.callAI(...args),
+    callAI: ai.callAI,
     async route(url, body) {
-      let status = 200;
-      let payload;
-      const res = { status(value) { status = value; return this; }, json(value) { payload = value; return this; } };
-      await routes.get(url)({ body }, res);
-      return { status, payload };
+      const response = await globalThis.fetch('http://127.0.0.1:' + server.address().port + url, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+      });
+      return { status: response.status, payload: await response.json() };
     },
   };
 }
 
-test('fill, classification and connection test send only Flash non-thinking requests', async () => {
+test('fill, classification and connection test send only Flash non-thinking requests', async t => {
   const requests = [];
-  const backend = loadBackend(async (url, options) => {
+  const backend = await loadBackend(t, async (url, options) => {
     requests.push({ url, body: JSON.parse(options.body) });
     const content = requests.length === 2 ? '[{"index":1,"category":"movie"}]' : '{"title":"测试","synopsis":"简介"}';
     return { ok: true, json: async () => ({ model: 'deepseek-flash', choices: [{ message: { content } }] }) };
@@ -57,9 +53,9 @@ test('fill, classification and connection test send only Flash non-thinking requ
   }
 });
 
-test('fill surfaces Flash API errors without retrying a retired model', async () => {
+test('fill surfaces Flash API errors without retrying a retired model', async t => {
   let calls = 0;
-  const backend = loadBackend(async () => {
+  const backend = await loadBackend(t, async () => {
     calls++;
     return { ok: false, status: 503, json: async () => ({ error: { message: 'fixture unavailable' } }) };
   });
@@ -67,9 +63,9 @@ test('fill surfaces Flash API errors without retrying a retired model', async ()
   assert.equal(calls, 1);
 });
 
-test('recommendation keeps its genre-based source and needs no DeepSeek request', async () => {
+test('recommendation keeps its genre-based source and needs no DeepSeek request', async t => {
   const urls = [];
-  const backend = loadBackend(async url => {
+  const backend = await loadBackend(t, async url => {
     urls.push(url);
     return { ok: true, json: async () => ({ data: [{ mal_id: 123, title: 'Candidate', score: 8, genres: [{ name: 'Fantasy' }] }] }) };
   });

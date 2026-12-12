@@ -137,25 +137,38 @@
       });
     }
 
-    function replaceGrid(grid, html, previous) {
+    function replaceGrid(grid, content, previous) {
       const focused = doc.activeElement;
       const focusedCard = focused.closest('.anime-card');
       const focusId = focusedCard && focusedCard.dataset.aid;
       const focusIndex = focusedCard ? [...focusedCard.querySelectorAll('button')].indexOf(focused) : -1;
-      const template = doc.createElement('template');
-      template.innerHTML = html;
       const existing = new Map([...grid.children].map(card => [card.dataset.aid, card]));
-      const nodes = [...template.content.children].map(card => {
-        const old = existing.get(card.dataset.aid);
-        const source = card.outerHTML;
-        // Compare authored content, not runtime image fallback URLs or motion styles.
-        if (old && cardTemplates.get(old) === source) return old;
-        cardTemplates.set(card, source);
-        return card;
+      const records = Array.isArray(content) ? content : [{ html: content }];
+      const pending = [];
+      const nodes = records.map((record, index) => {
+        const old = existing.get(record.id == null ? undefined : String(record.id));
+        // Compare original templates before parsing, never runtime image URLs or styles.
+        if (old && cardTemplates.get(old) === record.html) return old;
+        pending.push({ index, html: record.html });
+        return null;
       });
+      if (pending.length) {
+        const template = doc.createElement('template');
+        template.innerHTML = pending.map(record => record.html).join('');
+        [...template.content.children].forEach((card, index) => {
+          const record = pending[index];
+          cardTemplates.set(card, record.html);
+          nodes[record.index] = card;
+        });
+      }
       let cursor = grid.firstElementChild;
       nodes.forEach(node => {
         if (node === cursor) cursor = cursor.nextElementSibling;
+        else if (cursor && node.dataset.aid === cursor.dataset.aid) {
+          const next = cursor.nextElementSibling;
+          grid.replaceChild(node, cursor);
+          cursor = next;
+        }
         else grid.insertBefore(node, cursor);
       });
       while (cursor) { const next = cursor.nextElementSibling; cursor.remove(); cursor = next; }
@@ -195,12 +208,14 @@
           closing() { overlay.inert = true; overlay.setAttribute('aria-hidden', 'true'); },
           hide() { overlay.style.display = 'none'; },
           enter() {
-            const a = play(overlay, [{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: ease });
+            const backdrop = win.getComputedStyle(overlay).backgroundColor;
+            const a = play(overlay, [{ backgroundColor: 'transparent' }, { backgroundColor: backdrop }], { duration: 220, easing: ease });
             const b = play(panel, [{ transform: 'translateY(18px) scale(.975)' }, { transform: 'none' }], { duration: 360, easing: ease });
             return () => { a.cancel(); b.cancel(); };
           },
           exit(done) {
-            const a = play(overlay, [{ opacity: 1 }, { opacity: 0 }], { duration: 180, easing: 'ease-in', fill: 'forwards' });
+            const backdrop = win.getComputedStyle(overlay).backgroundColor;
+            const a = play(overlay, [{ backgroundColor: backdrop }, { backgroundColor: 'transparent' }], { duration: 180, easing: 'ease-in', fill: 'forwards' });
             const b = play(panel, [{ transform: 'none' }, { transform: 'translateY(10px) scale(.985)' }], { duration: 180, easing: 'ease-in' });
             a.finished.then(() => { done(); a.cancel(); }, () => {});
             return () => { a.cancel(); b.cancel(); };
@@ -210,7 +225,7 @@
       }
       if (open === state.transition.isOpen()) return;
       if (open) state.opener = doc.activeElement;
-      else if (overlay.contains(doc.activeElement)) {
+      else if (overlay.contains(doc.activeElement) || doc.activeElement === doc.body) {
         const opener = state.opener;
         if (opener?.isConnected && !opener.closest('[inert]')) opener.focus({ preventScroll: true });
         else doc.activeElement.blur();

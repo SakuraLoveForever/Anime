@@ -27,12 +27,12 @@ const server = http.createServer(async (req, res) => {
     res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify(url.pathname === '/api/config' ? {} : [])); return;
   }
   const file = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
-  if (!/^(index\.html|js\/[^/]+\.js|public\/[^/]+\.css)$/.test(file)) { res.writeHead(404); res.end(); return; }
+  if (!/^(index\.html|js\/[^/]+\.js|public\/[^/]+\.(?:css|webp)|vendor\/supabase\.js)$/.test(file)) { res.writeHead(404); res.end(); return; }
   try {
-    res.setHeader('Content-Type', file.endsWith('.css') ? 'text/css' : file.endsWith('.js') ? 'application/javascript' : 'text/html');
+    res.setHeader('Content-Type', file.endsWith('.webp') ? 'image/webp' : file.endsWith('.css') ? 'text/css' : file.endsWith('.js') ? 'application/javascript' : 'text/html');
     const body = baseline && ['index.html', 'js/ui-motion.js'].includes(file)
       ? execFileSync('git', ['show', 'HEAD:' + file], { cwd: root, windowsHide: true })
-      : await fs.readFile(path.join(root, file));
+      : await fs.readFile(path.join(root, file === 'vendor/supabase.js' ? 'node_modules/@supabase/supabase-js/dist/umd/supabase.js' : file));
     res.end(body);
   }
   catch { res.writeHead(404); res.end(); }
