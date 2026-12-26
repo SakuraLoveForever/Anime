@@ -57,7 +57,7 @@ test('retries HTTP 200 HTML and invalid JSON contracts rather than accepting col
     const clock = timing();
     const result = await ping(target, async () => response(200, ++calls === 1 ? invalid : target === 'render' ? { status: 'ok' } : []), env, clock);
     assert.equal(result.attempts, 2);
-    assert.deepEqual(clock.delays, [5000]);
+    assert.deepEqual(clock.delays, [target === 'render' ? 30000 : 5000]);
   }
   let calls = 0;
   const result = await ping('render', async () => ++calls === 1
@@ -72,7 +72,7 @@ test('recovers from transient HTTP statuses with a bounded retry delay', async (
     const clock = timing();
     const result = await ping('render', async () => ++calls === 1 ? response(status) : response(200, { status: 'ok' }), env, clock);
     assert.equal(result.attempts, 2);
-    assert.deepEqual(clock.delays, [5000]);
+    assert.deepEqual(clock.delays, [30000]);
   }
 });
 
@@ -81,7 +81,7 @@ test('recovers from network errors without logging arbitrary exception text', as
   const clock = timing();
   const result = await ping('render', async () => { if (++calls === 1) throw new Error('remote secret'); return response(200, { status: 'ok' }); }, env, clock);
   assert.equal(result.attempts, 2);
-  assert.deepEqual(clock.delays, [5000]);
+  assert.deepEqual(clock.delays, [30000]);
 });
 
 test('permanent HTTP failures including 401 and 403 fail on the first attempt without reading their body', async () => {
@@ -97,12 +97,32 @@ test('permanent HTTP failures including 401 and 403 fail on the first attempt wi
   }
 });
 
-test('exhausts after three attempts with five and ten second delays and sanitized failure text', async () => {
+test('Render respects Retry-After and recovers from rate limiting and unavailability', async () => {
+  const clock = timing();
+  const replies = [
+    new Response(null, { status: 429, headers: { 'Retry-After': '45' } }),
+    new Response(null, { status: 503 }),
+    response(200, { status: 'ok' }),
+  ];
+  const result = await ping('render', async () => replies.shift(), env, clock);
+  assert.equal(result.attempts, 3);
+  assert.deepEqual(clock.delays, [45000, 60000]);
+});
+
+test('Render fails rather than retrying earlier than a long Retry-After allows', async () => {
+  const clock = timing();
+  await assert.rejects(ping('render', async () => new Response(null, {
+    status: 429, headers: { 'Retry-After': '300' },
+  }), env, clock), /HTTP 429 after 1 attempt/);
+  assert.deepEqual(clock.delays, []);
+});
+
+test('exhausts after three attempts with sanitized failure text', async () => {
   let calls = 0;
   const clock = timing();
   await assert.rejects(ping('render', async () => { calls++; return response(503, { error: 'remote secret' }); }, env, clock), /^Error: render keepalive failed: HTTP 503 after 3 attempts$/);
   assert.equal(calls, 3);
-  assert.deepEqual(clock.delays, [5000, 10000]);
+  assert.deepEqual(clock.delays, [30000, 60000]);
   await assert.rejects(ping('supabase', async () => { throw new Error('anon-secret-never-log remote secret'); }, env, timing()), /^Error: supabase keepalive failed: network after 3 attempts$/);
   await assert.rejects(ping('render', async () => ({ ok: true, status: 200, json: async () => { throw new SyntaxError('remote secret'); } }), env, timing()), /^Error: render keepalive failed: invalid JSON response after 3 attempts$/);
 });
@@ -135,7 +155,7 @@ test('recovers after a timeout without waiting real retry durations in tests', a
     return response(200, { status: 'ok' });
   }, env, clock);
   assert.equal(result.attempts, 2);
-  assert.deepEqual(clock.delays, [5000]);
+  assert.deepEqual(clock.delays, [30000]);
 });
 
 test('the per-attempt timeout remains effective while reading a successful response body', async () => {
@@ -157,7 +177,7 @@ test('the per-attempt timeout remains effective while reading a successful respo
   }), env, clock), /^Error: render keepalive failed: timeout after 3 attempts$/);
   assert.equal(reads, 3);
   assert.deepEqual(clock.timeouts, [30000, 30000, 30000]);
-  assert.deepEqual(clock.delays, [5000, 10000]);
+  assert.deepEqual(clock.delays, [30000, 60000]);
 });
 
 test('configuration failures happen before any network attempt', async () => {

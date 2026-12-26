@@ -33,6 +33,14 @@ function buildRequest(target, env) {
   throw new Error(`unknown keepalive target: ${target}`);
 }
 
+function renderDelay(response, attempt) {
+  const fallback = attempt * 30000;
+  const value = response?.headers?.get('Retry-After');
+  if (!value) return fallback;
+  const delay = /^\d+$/.test(value) ? Number(value) * 1000 : Date.parse(value) - Date.now();
+  return Number.isNaN(delay) ? fallback : Math.max(fallback, delay);
+}
+
 async function ping(target, fetchImpl, env, timing) {
   fetchImpl = fetchImpl || globalThis.fetch;
   const sleep = timing?.sleep || (ms => new Promise(resolve => setTimeout(resolve, ms)));
@@ -47,6 +55,8 @@ async function ping(target, fetchImpl, env, timing) {
     throw new Error(`${label} keepalive failed: configuration after 0 attempts`);
   }
 
+  // Leave 90s for requests and 40s for setup within the four-minute Render job.
+  let remainingSleep = 110000;
   for (let attempt = 1; attempt <= 3; attempt++) {
     const signal = timeout(30000);
     let response, category, retryable = true;
@@ -68,10 +78,12 @@ async function ping(target, fetchImpl, env, timing) {
       category = signal.aborted || error.name === 'TimeoutError' || error.name === 'AbortError'
         ? 'timeout' : response?.ok ? 'invalid JSON response' : 'network';
     }
-    if (!retryable || attempt === 3) {
+    const delay = target === 'render' ? renderDelay(response, attempt) : attempt * 5000;
+    if (!retryable || attempt === 3 || delay > remainingSleep) {
       throw new Error(`${label} keepalive failed: ${category} after ${attempt} attempt${attempt === 1 ? '' : 's'}`);
     }
-    await sleep(attempt * 5000);
+    remainingSleep -= delay;
+    await sleep(delay);
   }
 }
 
